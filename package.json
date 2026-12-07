@@ -1,0 +1,1 @@
+{"description":"Token Launch Radar — 无代币协议发行雷达仪表盘（make.fun 悬赏 token-radar-01 参赛作品，读密封快照打分）","engines":{"node":">=22.18"},"license":"MIT","name":"token-launch-radar","scripts":{"build":"node main.ts","screenshots":"node scripts/screenshot.mjs","start":"node server.mjs"},"type":"module","version":"2.0.0"}

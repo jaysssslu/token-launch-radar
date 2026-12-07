@@ -1,0 +1,6 @@
+# output/、out/：构建产物，不进仓库
+
+output/
+out/
+.DS_Store
+node_modules/

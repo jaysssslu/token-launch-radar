@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Token Launch Radar — 无代币协议发行雷达</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap">
+    <div class="brand">
+      <span class="logo">📡</span>
+      <div>
+        <h1>Token Launch Radar</h1>
+        <p>下一个值得埋伏的发币协议 · 按隐含价值排序</p>
+      </div>
+    </div>
+    <div class="meta" id="metaLine">加载中…</div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="stats" id="statsStrip"></section>
+
+  <section class="panels" id="panels">
+    <div class="panel" id="panelGrowth"><h2>🚀 7 日增长最快</h2><div class="panel-body"></div></div>
+    <div class="panel" id="panelRecent"><h2>🆕 最新上榜</h2><div class="panel-body"></div></div>
+    <div class="panel" id="panelCategories"><h2>📊 分类分布</h2><div class="panel-body"></div></div>
+    <div class="panel" id="panelLive"><h2>💱 已发币对照</h2><div class="panel-body"></div></div>
+    <div class="panel" id="panelNote"><h2>⚠️ 数据说明</h2><div class="panel-body"></div></div>
+  </section>
+
+  <div class="view-banner" id="viewBanner" hidden></div>
+
+  <section class="filters" id="filterBar">
+    <input id="q" type="search" placeholder="搜索协议名称…" aria-label="搜索协议">
+    <select id="fCategory" aria-label="分类筛选"><option value="">全部分类</option></select>
+    <select id="fChain" aria-label="链筛选"><option value="">全部链</option></select>
+    <select id="fSort" aria-label="排序">
+      <option value="value">按隐含价值排序</option>
+      <option value="tvl">按 TVL 排序</option>
+      <option value="growth">按 7 日变化排序</option>
+      <option value="age">按上线时间排序</option>
+    </select>
+    <button id="fReset" type="button">重置筛选</button>
+  </section>
+
+  <section id="boardView">
+    <div class="table-wrap">
+      <table id="boardTable">
+        <thead>
+          <tr>
+            <th>#</th><th>协议</th><th>分类</th><th>链</th><th>TVL</th>
+            <th>7 日变化</th><th>隐含价值</th><th>上线</th>
+          </tr>
+        </thead>
+        <tbody id="boardBody"></tbody>
+      </table>
+    </div>
+    <p class="count" id="rowCount"></p>
+  </section>
+
+  <section id="detailView" hidden></section>
+
+  <section id="liveView" hidden>
+    <h2>已发币对照：市场自己的数值，不参与排名</h2>
+    <p class="hint">下面这些协议在快照里已经记录到代币和市值，榜单不排它们；放在这里只为对照——看看同样规模的协议，发币后市值大概在什么量级。</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>协议</th><th>分类</th><th>链</th><th>TVL</th><th>市值</th><th>7 日变化</th></tr></thead>
+        <tbody id="liveBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="method">
+    <h2>方法论：隐含价值怎么算</h2>
+    <p id="methodText"></p>
+    <p><strong>挖矿计划</strong>按每协议的分类、链、TVL 和上线天数生成，共六步：准备新钱包、主操作、每周一次合格操作、持有足够天数、只走官方链接领奖、记好挖矿日志。点榜单里的协议名可以看到它的完整计划。</p>
+    <p class="datanote">数据来源：<span id="sourceLine"></span>。快照是 2026-11-14 抓取后冻结的，之后不再更新；榜单只用快照里的十个字段打分。
+    快照里没有用户数、收入、鲸鱼流向这些数据，所以本页没有这些指标——没有就是没有，不编。
+    “未记录到代币”只代表 DefiLlama 的记录里没有它的代币，不等于这个协议一定没有代币。</p>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  Token Launch Radar · make.fun 悬赏 token-radar-01 参赛作品 · 数据截至 <span id="asOf"></span>
+</footer>
+<script src="../radar-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
