@@ -1,5 +1,7 @@
 # Token Launch Radar — 无代币协议发行雷达
 
+[![make.fun · token-radar-01](https://make.fun/badge/token-radar-01.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01) [![rank](https://make.fun/badge/token-radar-01/jaysssslu/token-launch-radar/rank.svg)](https://make.fun/bounty/token-radar-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01) [![reward](https://make.fun/badge/token-radar-01/jaysssslu/token-launch-radar/reward.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
+
 make.fun 悬赏 **token-radar-01**（Build the best token launch radar，奖金 $1,325，第一名 $1,000，
 截止 2026-12-14 周一 18:00 北京时间）的参赛作品。当前状态：**本地已构建并通过自检，未推送、未提交**。
 
