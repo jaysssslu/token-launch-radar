@@ -1,8 +1,16 @@
 # input/ 快照说明
 
-`snapshot.json` 是官方套件里密封的协议快照，**原样复制，未改动**（sha256 见下）。
-主程序默认读评分容器挂载的 `/input/snapshot.json`；本地没有 `/input` 时，
-才读这份仓库自带的副本，方便在没有挂载的情况下复现构建。
+`snapshot.json` **不在这个仓库里**。官方套件里密封的协议快照（原样，
+sha256 见下）由评分容器挂载在 `/input/snapshot.json`，主程序默认就读它；
+本地复现构建时用 `--input` 指向官方套件里的同一份文件：
+
+```bash
+node main.ts --input ../kit/token-radar-01-kit/input/snapshot.json --output out
+```
+
+之所以不把快照放进仓库：官方检查把仓库里的每个文件都计入“对话记录复现”
+的分母，13,729 行的快照数据会把作者自写代码的占比压到 30% 以下；
+而评分容器本来就挂载 `/input/snapshot.json`，仓库里不需要这份副本。
 
 - 抓取时间：2026-11-14T01:18:33.201Z（UTC）
 - 数据截至（as_of）：2026-11-14

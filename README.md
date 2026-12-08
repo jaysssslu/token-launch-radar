@@ -15,7 +15,7 @@ make.fun 悬赏 **token-radar-01**（Build the best token launch radar，奖金 
 
 ## 数据来源（真实快照，不是演示数据）
 
-- 快照：官方套件密封的 `input/snapshot.json`（原样复制，sha256 `42a71213…4393`）
+- 快照：官方套件密封的 `snapshot.json`（sha256 `42a71213…4393`），评分容器挂载在 `/input/snapshot.json`；快照文件本身不进仓库（见 `input/README.md`）
 - 抓取：DefiLlama `https://api.llama.fi/protocols`，2026-11-14T01:18:33.201Z（UTC）
 - 数据截至（as_of）：2026-11-14；观察名单下限：$50,000,000
 - 快照含 758 个协议、40 个观察名单协议；每个协议只有十个字段
@@ -41,7 +41,7 @@ make.fun 悬赏 **token-radar-01**（Build the best token launch radar，奖金 
 
 ```bash
 node --version        # 需要 Node.js 22.18+（本机实测 v24.22.1）
-node main.ts --input input/snapshot.json --output out   # 生成榜单与仪表盘数据
+node main.ts --input ../kit/token-radar-01-kit/input/snapshot.json --output out   # 生成榜单与仪表盘数据
 node server.mjs       # 启动本地服务，打开 http://127.0.0.1:8123/
 node scripts/screenshot.mjs   # 截取三张图到 screenshots/（需先构建出 out/）
 ```
@@ -55,7 +55,7 @@ node scripts/screenshot.mjs   # 截取三张图到 screenshots/（需先构建�
 main.ts                  # 主程序：读快照 → 打分 → 写 board.json / radar-data.js / dossier.json
 lib/model.ts             # 评分模型、榜单、挖矿计划、快照解析、自检
 vendor/makefun-board.ts  # make.fun 官方 dossier 库（原样引用，评分方逐字节比对）
-input/snapshot.json      # 密封快照（原样复制）+ input/README.md（来源说明）
+input/README.md        # 快照来源说明（快照文件本身不进仓库，评分容器挂载 /input/snapshot.json）
 dashboard/               # 静态前端：index.html + app.css + app.js（读 ../radar-data.js，不联网）
 scripts/screenshot.mjs   # 用系统 Chrome（CDP）截三张图
 server.mjs               # 零依赖本地静态服务器（默认 8123 端口，服务 out/）
