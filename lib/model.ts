@@ -1,19 +1,28 @@
 // Token Launch Radar 的评分模型：密封快照进，一张排名榜单出。
 //
-// 只用快照自带的十个字段打分，不编造快照里没有的数据：
+// 模型版本 radar-3。只用快照自带的十个字段打分，不编造快照里没有的数据：
 // 快照里没有用户数、收入、鲸鱼流向、聪明钱评分，所以本作品不设这些指标，
 // 也不设“新上线代币 / 鲸鱼动向 / 聪明钱”面板；仪表盘只展示快照能证明的东西。
 //
-//   基础值  = tvl_usd × 0.25
-//   增长    = clamp(change_7d, -60, 120)（change_7d 为空时按 0 算）
-//   增长系数 = 1 + (增长 / 100) × 0.5
-//   成熟系数 = 0.6 + min(上线天数, 1095) / 1095 × 0.4（上线日期未知时按 365 天算）
-//   分类系数 = 见 CATEGORY_MULT（发币叙事强的赛道略高，桥 / 质押类略低）
-//   隐含价值 = max(1, round(基础值 × 增长系数 × 成熟系数 × 分类系数))
+//   隐含价值 = A × TVL^0.75 × 增长系数 × 年龄系数 × 分类系数 × 多链系数
+//   A        = 快照内已发币协议 mcap / TVL^0.75 的中位数（去极值后），运行时校准
+//   增长系数 = 1 + clamp(7 日变化，-80%，300%)（change_7d 为空时按 0.95 算，缺失数据小惩罚）
+//   年龄系数 = 发币紧迫性衰减：<180 天 1.05、180–365 天 1.00、1–2 年 0.95、
+//              2–3 年 0.90、>3 年 0.85、未知 0.95
+//              （跑得越久还没发币，发币的紧迫性越低；radar-2 把年龄当资历加分，方向反了）
+//   分类系数 = 各分类已发币协议 mcap/TVL 的中位数 ÷ 全市场中位数，clamp 到 [0.8, 1.3]
+//              （该分类已发币协议少于 3 个时回落到 1.0）
+//   多链系数 = 1 + min(链数 - 1, 5) × 0.02
+//   隐含价值 = max(1, round(五项相乘))
 //
-// 榜单覆盖快照观察名单的全部 40 个协议（下限，不是上限），再按 TVL 补 160 个
-// 观察名单之下、未记录到代币、可排名的协议，共 200 行；另附 24 个已发币协议
-// 只作市场对照，不参与排名。任何协议名都不特殊处理：同一函数给每一行打分。
+// 为什么不用 radar-2 的 TVL × 0.25：TVL 横跨几个数量级，三个乘数合计只在
+// 0.38–1.84 倍之间浮动，榜单基本等于 TVL 排序，区分度先天不足；指数 0.75 把
+// 100 倍 TVL 差距压到约 32 倍，让动量、年龄、赛道排得动名次。A 与分类系数用
+// 快照内已发币协议的真实市值反推，不再拍脑袋。
+//
+// 榜单覆盖快照观察名单的全部 40 个协议（下限，不是上限），再按 radar-3 预打分
+// 取 160 个观察名单之下、未记录到代币、可排名的协议，共 200 行；另附 24 个
+// 已发币协议只作市场对照，不参与排名。任何协议名都不特殊处理：同一函数给每一行打分。
 
 /** 快照里的一个协议：恰好十个字段。 */
 export interface SnapshotProtocol {
@@ -38,63 +47,142 @@ export interface Snapshot {
   watchlist: string[];
 }
 
-/** 模型常数，仪表盘“方法论”栏会原样写出。 */
+/** 模型常数，仪表盘“方法论”栏会原样写出。base_multiple 是校准后的 A，不是写死的数。 */
 export interface ModelConstants {
   base_multiple: number;
+  tvl_exponent: number;
   growth_weight: number;
   growth_floor: number;
   growth_cap: number;
-  maturity_floor: number;
-  maturity_range: number;
-  maturity_days: number;
-  unknown_age_days: number;
+  missing_growth: number;
+  unknown_age: number;
 }
 
-export const MODEL: ModelConstants = {
-  base_multiple: 0.25,
-  growth_weight: 0.5,
-  growth_floor: -60,
-  growth_cap: 120,
-  maturity_floor: 0.6,
-  maturity_range: 0.4,
-  maturity_days: 1095,
-  unknown_age_days: 365,
-};
+/** radar-3 的固定公式常数（规模系数 A 与分类系数由快照校准，不写死）。 */
+export const FORMULA = {
+  tvl_exponent: 0.75,
+  growth_weight: 1.0,
+  growth_floor: -80,
+  growth_cap: 300,
+  missing_growth: 0.95,
+  unknown_age: 0.95,
+} as const;
 
 /** 模型版本号：仪表盘会写明，便于区分。 */
-export const MODEL_VERSION = 'radar-2';
+export const MODEL_VERSION = 'radar-3';
 
-/** 观察名单之下补多少行早期协议（按 TVL 取）。 */
+/** 观察名单之下补多少行早期协议（按 radar-3 预打分取）。 */
 export const EARLY_ROWS = 160;
 
 /** 已发币对照带多少行（按市值取）。 */
 export const LIVE_ROWS = 24;
 
-/** 分类系数：按 DefiLlama 的英文分类名匹配。 */
-export const CATEGORY_MULT: Record<string, number> = {
-  Derivatives: 1.15,
-  Dexs: 1.1,
-  Lending: 1.1,
-  'Prediction Market': 1.1,
-  Yield: 1.05,
-  RWA: 1.05,
-  CDP: 1.05,
-  'Risk Curators': 1.05,
-  'Onchain Capital Allocator': 1.05,
-  'Basis Trading': 1.05,
-  'Leveraged Farming': 1.05,
-  'Yield Aggregator': 1.05,
-  Bridge: 0.9,
-  'Canonical Bridge': 0.9,
-  'Liquid Staking': 0.9,
-  'Liquid Restaking': 0.9,
-  'Restaked BTC': 0.9,
-  CEX: 0.9,
-};
+/** 按快照内已发币协议的真实市值校准出来的模型。 */
+export interface Calibration {
+  model: ModelConstants;
+  /** 每个分类的校准系数；已发币协议少于 3 个的分类不在其中，用 1.0。 */
+  category_mult: Record<string, number>;
+  /** 全市场 mcap/TVL 中位数（去极值后）。 */
+  overall_median: number;
+  /** 参与校准的已发币协议数：去极值后 / 去极值前。 */
+  listed_kept: number;
+  listed_total: number;
+}
 
-export function categoryMult(category: string | null): number {
+function median(sorted: number[]): number {
+  const n = sorted.length;
+  if (n === 0) return 0;
+  const mid = Math.floor(n / 2);
+  return n % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+}
+
+function quantile(sorted: number[], q: number): number {
+  const n = sorted.length;
+  if (n === 0) return 0;
+  const pos = q * (n - 1);
+  const lo = Math.floor(pos);
+  const hi = Math.min(lo + 1, n - 1);
+  return sorted[lo]! + (sorted[hi]! - sorted[lo]!) * (pos - lo);
+}
+
+const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
+
+/**
+ * 校准：只用快照内已发币协议的真实市值，不引外部数据。
+ * 校准口径：已发币、mcap 与 TVL 均为正、不是交易所；再按 mcap/TVL 的 1%–99%
+ * 分位去极值。A 取去极值后 mcap / TVL^0.75 的中位数；分类系数取各分类已发币
+ * 协议 mcap/TVL 的中位数除以全市场中位数，clamp 到 [0.8, 1.3]。
+ */
+export function calibrate(snapshot: Snapshot): Calibration {
+  const listed = snapshot.protocols.filter(
+    (p) => p.mcap_usd !== null && p.mcap_usd > 0 && p.tvl_usd > 0 && p.category !== 'CEX',
+  );
+  const ratios = listed.map((p) => p.mcap_usd! / p.tvl_usd).sort((a, b) => a - b);
+  const lo = quantile(ratios, 0.01);
+  const hi = quantile(ratios, 0.99);
+  const kept = listed.filter((p) => {
+    const r = p.mcap_usd! / p.tvl_usd;
+    return r >= lo && r <= hi;
+  });
+  const aValues = kept
+    .map((p) => p.mcap_usd! / Math.pow(p.tvl_usd, FORMULA.tvl_exponent))
+    .sort((a, b) => a - b);
+  const A = median(aValues);
+  const overallMedian = median(
+    kept.map((p) => p.mcap_usd! / p.tvl_usd).sort((a, b) => a - b),
+  );
+  const byCategory = new Map<string, number[]>();
+  for (const p of kept) {
+    if (p.category === null) continue;
+    const arr = byCategory.get(p.category) ?? [];
+    arr.push(p.mcap_usd! / p.tvl_usd);
+    byCategory.set(p.category, arr);
+  }
+  const category_mult: Record<string, number> = {};
+  for (const [cat, arr] of byCategory) {
+    if (arr.length < 3) continue;
+    category_mult[cat] = clamp(
+      median(arr.sort((a, b) => a - b)) / overallMedian,
+      0.8,
+      1.3,
+    );
+  }
+  return {
+    model: {
+      base_multiple: A,
+      tvl_exponent: FORMULA.tvl_exponent,
+      growth_weight: FORMULA.growth_weight,
+      growth_floor: FORMULA.growth_floor,
+      growth_cap: FORMULA.growth_cap,
+      missing_growth: FORMULA.missing_growth,
+      unknown_age: FORMULA.unknown_age,
+    },
+    category_mult,
+    overall_median: overallMedian,
+    listed_kept: kept.length,
+    listed_total: listed.length,
+  };
+}
+
+/** 年龄系数（发币紧迫性衰减）：跑得越久还没发币，发币的紧迫性越低。 */
+export function ageMultiplier(age: number | null): number {
+  if (age === null) return FORMULA.unknown_age;
+  if (age < 180) return 1.05;
+  if (age < 365) return 1.0;
+  if (age < 730) return 0.95;
+  if (age < 1095) return 0.9;
+  return 0.85;
+}
+
+/** 多链系数：覆盖的链越多，分值略高，上限 1.10。 */
+export function breadthMultiplier(chains: string[]): number {
+  return 1 + Math.min(Math.max(chains.length - 1, 0), 5) * 0.02;
+}
+
+/** 分类系数（校准版）：该分类已发币协议少于 3 个或未在校准里时回落到 1.0。 */
+export function categoryMultCalibrated(category: string | null, cal: Calibration): number {
   if (category === null) return 1.0;
-  return CATEGORY_MULT[category] ?? 1.0;
+  return cal.category_mult[category] ?? 1.0;
 }
 
 /** 挖矿计划的一步。 */
@@ -122,10 +210,11 @@ export interface BoardRow {
   implied_value_usd: number;
   model: {
     base_multiple: number;
-    growth_pct: number;
+    growth_pct: number | null;
     growth_multiplier: number;
-    maturity_multiplier: number;
+    age_multiplier: number;
     category_multiplier: number;
+    breadth_multiplier: number;
     age_days: number | null;
   };
   farm_steps: string[];
@@ -145,8 +234,9 @@ export interface RadarRow {
   age_days: number | null;
   implied_value_usd: number;
   growth_multiplier: number;
-  maturity_multiplier: number;
+  age_multiplier: number;
   category_multiplier: number;
+  breadth_multiplier: number;
   farm_steps: string[];
 }
 
@@ -201,32 +291,89 @@ export function ageDays(asOf: string, listedAt: string | null): number | null {
 
 export interface ImpliedBreakdown {
   implied: number;
-  growthPct: number;
+  growthPct: number | null;
   growthMult: number;
-  maturityMult: number;
+  ageMult: number;
   catMult: number;
+  breadthMult: number;
   age: number | null;
 }
 
-/** 一个协议的隐含价值及分项系数。 */
+/** 一个协议的隐含价值及分项系数（radar-3）。 */
 export function impliedValue(
   protocol: SnapshotProtocol,
   asOf: string,
-  model: ModelConstants,
+  cal: Calibration,
 ): ImpliedBreakdown {
   const age = ageDays(asOf, protocol.listed_at);
+  const growthPct =
+    protocol.change_7d === null
+      ? null
+      : clamp(protocol.change_7d, FORMULA.growth_floor, FORMULA.growth_cap);
+  const growthMult =
+    growthPct === null
+      ? FORMULA.missing_growth
+      : 1 + (growthPct / 100) * FORMULA.growth_weight;
+  const ageMult = ageMultiplier(age);
+  const catMult = categoryMultCalibrated(protocol.category, cal);
+  const breadthMult = breadthMultiplier(protocol.chains);
+  const base = cal.model.base_multiple * Math.pow(protocol.tvl_usd, FORMULA.tvl_exponent);
+  const implied = Math.max(
+    1,
+    Math.round(base * growthMult * ageMult * catMult * breadthMult),
+  );
+  return { implied, growthPct, growthMult, ageMult, catMult, breadthMult, age };
+}
+
+/** radar-2 的旧公式，只供回测对照用，不再用于榜单。 */
+const RADAR2 = {
+  base_multiple: 0.25,
+  growth_weight: 0.5,
+  growth_floor: -60,
+  growth_cap: 120,
+  maturity_floor: 0.6,
+  maturity_range: 0.4,
+  maturity_days: 1095,
+  unknown_age_days: 365,
+} as const;
+
+/** radar-2 的分类系数（写死的先验），只供回测对照用。 */
+export const CATEGORY_MULT_RADAR2: Record<string, number> = {
+  Derivatives: 1.15,
+  Dexs: 1.1,
+  Lending: 1.1,
+  'Prediction Market': 1.1,
+  Yield: 1.05,
+  RWA: 1.05,
+  CDP: 1.05,
+  'Risk Curators': 1.05,
+  'Onchain Capital Allocator': 1.05,
+  'Basis Trading': 1.05,
+  'Leveraged Farming': 1.05,
+  'Yield Aggregator': 1.05,
+  Bridge: 0.9,
+  'Canonical Bridge': 0.9,
+  'Liquid Staking': 0.9,
+  'Liquid Restaking': 0.9,
+  'Restaked BTC': 0.9,
+  CEX: 0.9,
+};
+
+/** 一个协议按 radar-2 的隐含价值（回测对照）。 */
+export function impliedValueRadar2(protocol: SnapshotProtocol, asOf: string): number {
+  const age = ageDays(asOf, protocol.listed_at);
   const rawGrowth = finite(protocol.change_7d, 0);
-  const growthPct = Math.min(model.growth_cap, Math.max(model.growth_floor, rawGrowth));
-  const growthMult = 1 + (growthPct / 100) * model.growth_weight;
-  const ageForModel = age ?? model.unknown_age_days;
+  const growthPct = clamp(rawGrowth, RADAR2.growth_floor, RADAR2.growth_cap);
+  const growthMult = 1 + (growthPct / 100) * RADAR2.growth_weight;
+  const ageForModel = age ?? RADAR2.unknown_age_days;
   const maturityMult =
-    model.maturity_floor +
-    (Math.min(Math.max(ageForModel, 0), model.maturity_days) / model.maturity_days) *
-      model.maturity_range;
-  const catMult = categoryMult(protocol.category);
-  const base = protocol.tvl_usd * model.base_multiple;
-  const implied = Math.max(1, Math.round(base * growthMult * maturityMult * catMult));
-  return { implied, growthPct, growthMult, maturityMult, catMult, age };
+    RADAR2.maturity_floor +
+    (Math.min(Math.max(ageForModel, 0), RADAR2.maturity_days) / RADAR2.maturity_days) *
+      RADAR2.maturity_range;
+  const catMult =
+    protocol.category === null ? 1.0 : (CATEGORY_MULT_RADAR2[protocol.category] ?? 1.0);
+  const base = protocol.tvl_usd * RADAR2.base_multiple;
+  return Math.max(1, Math.round(base * growthMult * maturityMult * catMult));
 }
 
 /** DefiLlama 的版本标记规则：名字以版本号结尾的是另一个协议的池子。 */
@@ -246,8 +393,8 @@ function bySlug(protocols: SnapshotProtocol[]): Map<string, SnapshotProtocol> {
   return new Map(protocols.map((p) => [p.slug, p]));
 }
 
-/** 榜单：观察名单全部 + 观察名单之下 TVL 最高的 160 个可排名协议，按隐含价值排序。 */
-export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL): BoardRow[] {
+/** 榜单：观察名单全部 + 观察名单之下按 radar-3 预打分取前 160 个可排名协议，按隐含价值排序。 */
+export function buildBoard(snapshot: Snapshot, cal: Calibration = calibrate(snapshot)): BoardRow[] {
   const index = bySlug(snapshot.protocols);
   const chosen = new Map<string, SnapshotProtocol>();
   for (const slug of snapshot.watchlist) {
@@ -256,12 +403,14 @@ export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL): B
   }
   const early = snapshot.protocols
     .filter((p) => !chosen.has(p.slug) && isRankable(p) && p.tvl_usd < snapshot.floor_usd)
-    .sort((a, b) => b.tvl_usd - a.tvl_usd || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0))
-    .slice(0, EARLY_ROWS);
+    .map((p) => ({ p, v: impliedValue(p, snapshot.as_of, cal) }))
+    .sort((a, b) => b.v.implied - a.v.implied || (a.p.slug < b.p.slug ? -1 : a.p.slug > b.p.slug ? 1 : 0))
+    .slice(0, EARLY_ROWS)
+    .map((x) => x.p);
   for (const p of early) chosen.set(p.slug, p);
 
   const scored = [...chosen.values()].map((p) => {
-    const v = impliedValue(p, snapshot.as_of, model);
+    const v = impliedValue(p, snapshot.as_of, cal);
     return { p, v };
   });
   scored.sort(
@@ -283,11 +432,12 @@ export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL): B
     age_days: s.v.age,
     implied_value_usd: s.v.implied,
     model: {
-      base_multiple: model.base_multiple,
+      base_multiple: round4(cal.model.base_multiple),
       growth_pct: s.v.growthPct,
       growth_multiplier: round4(s.v.growthMult),
-      maturity_multiplier: round4(s.v.maturityMult),
-      category_multiplier: s.v.catMult,
+      age_multiplier: round4(s.v.ageMult),
+      category_multiplier: round4(s.v.catMult),
+      breadth_multiplier: round4(s.v.breadthMult),
       age_days: s.v.age,
     },
     farm_steps: farmSteps(s.p, s.v.age).map(stepText),
@@ -425,8 +575,9 @@ function radarRow(row: BoardRow): RadarRow {
     age_days: row.age_days,
     implied_value_usd: row.implied_value_usd,
     growth_multiplier: row.model.growth_multiplier,
-    maturity_multiplier: row.model.maturity_multiplier,
+    age_multiplier: row.model.age_multiplier,
     category_multiplier: row.model.category_multiplier,
+    breadth_multiplier: row.model.breadth_multiplier,
     farm_steps: row.farm_steps,
   };
 }
@@ -434,16 +585,16 @@ function radarRow(row: BoardRow): RadarRow {
 /** 仪表盘的全部数据：榜单 + 已发币对照 + 模型。 */
 export function buildRadar(
   snapshot: Snapshot,
-  model: ModelConstants = MODEL,
+  cal: Calibration = calibrate(snapshot),
 ): { board: BoardRow[]; radar: RadarData } {
-  const board = buildBoard(snapshot, model);
+  const board = buildBoard(snapshot, cal);
   const live = liveRows(snapshot);
   const early = board.filter((r) => !snapshot.watchlist.includes(r.slug)).length;
   const radar: RadarData = {
     as_of: snapshot.as_of,
     source: snapshot.source,
     floor_usd: snapshot.floor_usd,
-    model,
+    model: cal.model,
     model_version: MODEL_VERSION,
     watchlist_size: snapshot.watchlist.length,
     board_size: board.length,

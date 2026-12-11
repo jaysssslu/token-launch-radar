@@ -3,13 +3,14 @@
 [![make.fun · token-radar-01](https://make.fun/badge/token-radar-01.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01) [![rank](https://make.fun/badge/token-radar-01/jaysssslu/token-launch-radar/rank.svg)](https://make.fun/bounty/token-radar-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01) [![reward](https://make.fun/badge/token-radar-01/jaysssslu/token-launch-radar/reward.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
 
 make.fun 悬赏 **token-radar-01**（Build the best token launch radar，奖金 $1,325，第一名 $1,000，
-截止 2026-12-14 周一 18:00 北京时间）的参赛作品。当前状态：**本地已构建并通过自检，未推送、未提交**。
+截止 2026-12-14 周一 18:00 北京时间）的参赛作品。当前状态：**radar-2 已提交并进入排名；
+radar-3 模型升级中（本地回测通过后推送、重新提交）。**
 
 ## 这是什么
 
 一个回答“下一个值得埋伏的发币协议是哪个、具体该做什么”的仪表盘：
 
-- **榜单**：200 个未记录到代币的协议，按“隐含价值”排序（观察名单 40 个全在，另补 160 个名单之下的高 TVL 协议）
+- **榜单**：200 个未记录到代币的协议，按“隐含价值”排序（观察名单 40 个全在，另补 160 个按新模型打分最高的名单之下协议）
 - **详情页**：每个协议都有 TVL、7 日变化、上线天数、隐含价值分项和六步挖矿计划
 - **筛选**：按分类、链、关键词筛选，按隐含价值 / TVL / 7 日变化 / 上线时间排序
 - **已发币对照**：24 个已发币协议的市值对照，只作参考，不参与排名
@@ -28,14 +29,23 @@ make.fun 悬赏 **token-radar-01**（Build the best token launch radar，奖金 
 “未记录到代币”只代表 DefiLlama 这份记录里没有它的代币信息，不等于这个协议一定没有代币；
 发币与否、什么时候发，本榜单不预测。隐含价值是本作品自己的主张，不是 make.fun 或 DefiLlama 的说法。
 
-## 评分模型（模型版本 radar-2，仪表盘“方法论”栏亦有说明）
+## 评分模型（模型版本 radar-3，仪表盘“方法论”栏亦有说明）
 
-**隐含价值** = TVL × 0.25 × 增长系数 × 成熟系数 × 分类系数
+**隐含价值** = A × TVL^0.75 × 增长系数 × 年龄系数 × 分类系数 × 多链系数
 
-- 增长系数 = 1 + clamp(7 日变化，-60%，120%) × 0.5（未公布按 0 算）
-- 成熟系数 = 0.6 + min(上线天数，1095) / 1095 × 0.4（上线日期未知按 365 天算）
-- 分类系数：衍生品 1.15、DEX / 借贷 / 预测市场 1.10、收益 / RWA / CDP / 风控类 1.05、
-  其余 1.00、桥与质押类 0.90
+- 规模：A × TVL^0.75。A 由快照内已发币协议的真实市值校准（mcap / TVL^0.75 的中位数，
+  去极值后），不再写死 0.25；指数 0.75 把 TVL 的数量级差距压平，让其他因子排得动名次。
+  radar-2 的 TVL × 0.25 基本等于 TVL 排序，区分度先天不足。
+- 增长系数 = 1 + clamp(7 日变化，-80%，300%)（未公布按 0.95 算，缺失数据小惩罚）
+- 年龄系数（发币紧迫性衰减）：上线不足 180 天 1.05、180–365 天 1.00、1–2 年 0.95、
+  2–3 年 0.90、3 年以上 0.85、未知 0.95——跑得越久还没发币，发币的紧迫性越低
+- 分类系数：各分类已发币协议 mcap/TVL 的中位数除以全市场中位数，clamp 到 0.80–1.30；
+  该分类已发币协议少于 3 个时按 1.00
+- 多链系数 = 1 + min(链数 - 1，5) × 0.02（上限 1.10）
+
+早期名额改按新模型预打分取：候选池先打分再取前 160 名，不再先按 TVL 取。
+回测（`node scripts/backtest.mjs`）用快照内已发币协议的真实市值作 ground truth，
+对比 radar-2 与 radar-3：中位绝对对数误差、Spearman 相关系数、top-12 命中率。
 
 **挖矿计划**按每协议的分类、链、TVL 和上线天数生成，共六步。
 
@@ -44,6 +54,7 @@ make.fun 悬赏 **token-radar-01**（Build the best token launch radar，奖金 
 ```bash
 node --version        # 需要 Node.js 22.18+（本机实测 v24.22.1）
 node main.ts --input ../kit/token-radar-01-kit/input/snapshot.json --output out   # 生成榜单与仪表盘数据
+node scripts/backtest.mjs   # 回测：radar-2 vs radar-3（样本内验证，通过门槛见脚本头注释）
 node server.mjs       # 启动本地服务，打开 http://127.0.0.1:8123/
 node scripts/screenshot.mjs   # 截取三张图到 screenshots/（需先构建出 out/）
 ```

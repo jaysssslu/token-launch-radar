@@ -111,7 +111,7 @@
   }));
   document.querySelector('#panelNote .panel-body').innerHTML =
     '<p>快照里没有用户数、收入、鲸鱼流向，本页不展示这些指标。“未记录到代币”≠没有代币。</p>' +
-    '<p>榜单 200 行：观察名单 40 个全在，另补 160 个名单之下的高 TVL 未发币协议。</p>';
+    '<p>榜单 200 行：观察名单 40 个全在，另补 160 个按新模型打分最高的名单之下未发币协议。</p>';
 
   // ---- 筛选栏 ----
   var qInput = document.getElementById('q');
@@ -190,7 +190,7 @@
       view.innerHTML = '<p>找不到这个协议：' + esc(state.slug) + '</p><p><a href="' + link('board') + '">← 回榜单</a></p>';
       return;
     }
-    var base = Math.round(r.tvl_usd * DATA.model.base_multiple);
+    var base = Math.round(DATA.model.base_multiple * Math.pow(r.tvl_usd, DATA.model.tvl_exponent));
     var steps = r.farm_steps.map(function (s) {
       return '<li>' + esc(s) + '</li>';
     }).join('');
@@ -206,9 +206,11 @@
       '<div><span>代币状态</span><b>快照未记录到代币</b></div>' +
       '</div>' +
       '<h3>隐含价值怎么算出来</h3>' +
-      '<p>基础值 TVL × 0.25 = ' + fmtUsd(base) + '；增长系数 ' + r.growth_multiplier +
-      '；成熟系数 ' + r.maturity_multiplier + '；分类系数 ' + r.category_multiplier +
-      '。四项相乘再取整，就是 ' + fmtUsd(r.implied_value_usd) + '。</p>' +
+      '<p>基础值 A × TVL^0.75 = ' + fmtUsd(base) + '（A = ' + DATA.model.base_multiple.toFixed(2) +
+      '，由快照内已发币协议校准）；增长系数 ' + r.growth_multiplier +
+      '；年龄系数（发币紧迫性） ' + r.age_multiplier + '；分类系数 ' + r.category_multiplier +
+      '；多链系数 ' + r.breadth_multiplier +
+      '。五项相乘再取整，就是 ' + fmtUsd(r.implied_value_usd) + '。</p>' +
       '<p class="datanote">“快照未记录到代币”只代表 DefiLlama 这份 2026-11-14 的记录里没有它的代币信息，' +
       '不等于这个协议一定没有发过币；发币与否、什么时候发，本榜单不预测。</p>' +
       '<h3>挖矿计划（六步）</h3><ol class="steps">' + steps + '</ol></div>';
@@ -235,10 +237,14 @@
 
   // ---- 方法论 ----
   document.getElementById('methodText').textContent =
-    '隐含价值 = TVL × 0.25 × 增长系数 × 成熟系数 × 分类系数。' +
-    '增长系数 = 1 + clamp(7 日变化，-60%，120%) × 0.5（未公布按 0 算）；' +
-    '成熟系数 = 0.6 + min(上线天数，1095) / 1095 × 0.4（上线日期未知按 365 天算）；' +
-    '分类系数：衍生品 1.15、DEX / 借贷 / 预测市场 1.10、收益 / RWA / CDP / 风控类 1.05、其余 1.00、桥与质押类 0.90。' +
+    '隐含价值 = A × TVL^0.75 × 增长系数 × 年龄系数 × 分类系数 × 多链系数。' +
+    'A = ' + DATA.model.base_multiple.toFixed(2) + '，由快照内已发币协议的真实市值校准' +
+    '（mcap / TVL^0.75 的中位数，去极值后）；' +
+    '增长系数 = 1 + clamp(7 日变化，-80%，300%)（未公布按 0.95 算，缺失数据小惩罚）；' +
+    '年龄系数：上线不足 180 天 1.05、180–365 天 1.00、1–2 年 0.95、2–3 年 0.90、3 年以上 0.85、' +
+    '未知 0.95——跑得越久还没发币，发币的紧迫性越低；' +
+    '分类系数由各分类已发币协议 mcap/TVL 的中位数校准（少于 3 个按 1.00 算），clamp 到 0.80–1.30；' +
+    '多链系数 = 1 + min(链数 - 1，5) × 0.02。' +
     '这是本作品自己的主张，不是 make.fun 或 DefiLlama 的说法；模型版本 ' + DATA.model_version + '。';
 
   // ---- 按 view 渲染 ----
