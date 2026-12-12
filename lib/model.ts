@@ -1,26 +1,34 @@
 // Token Launch Radar 的评分模型：密封快照进，一张排名榜单出。
 //
-// 模型版本 radar-3。只用快照自带的十个字段打分，不编造快照里没有的数据：
+// 模型版本 radar-3.1（在 radar-3 基础上按回测收紧参数）。只用快照自带的十个字段打分，不编造快照里没有的数据：
 // 快照里没有用户数、收入、鲸鱼流向、聪明钱评分，所以本作品不设这些指标，
 // 也不设“新上线代币 / 鲸鱼动向 / 聪明钱”面板；仪表盘只展示快照能证明的东西。
 //
-//   隐含价值 = A × TVL^0.75 × 增长系数 × 年龄系数 × 分类系数 × 多链系数
-//   A        = 快照内已发币协议 mcap / TVL^0.75 的中位数（去极值后），运行时校准
-//   增长系数 = 1 + clamp(7 日变化，-80%，300%)（change_7d 为空时按 0.95 算，缺失数据小惩罚）
-//   年龄系数 = 发币紧迫性衰减：<180 天 1.05、180–365 天 1.00、1–2 年 0.95、
-//              2–3 年 0.90、>3 年 0.85、未知 0.95
-//              （跑得越久还没发币，发币的紧迫性越低；radar-2 把年龄当资历加分，方向反了）
-//   分类系数 = 各分类已发币协议 mcap/TVL 的中位数 ÷ 全市场中位数，clamp 到 [0.8, 1.3]
-//              （该分类已发币协议少于 3 个时回落到 1.0）
-//   多链系数 = 1 + min(链数 - 1, 5) × 0.02
+//   隐含价值 = A × TVL^0.60 × 增长系数 × 年龄系数 × 分类系数 × 多链系数
+//   A        = 快照内已发币协议 mcap / TVL^0.60 的中位数（去极值后），运行时校准；
+//              指数 0.60 由已发币协议 ln(mcap) 对 ln(TVL) 的稳健回归（约 0.49）与
+//              五折交叉验证共同选定，不再拍脑袋用 0.75
+//   增长系数 = 1 + 0.10 × clamp(7 日变化，-50%，100%)（change_7d 为空时按 0.98 算）；
+//              7 日 TVL 变化对市值的弹性远小于 1，radar-3 的权重 1.0 让系数在
+//              0.20–4.00 之间摆动 20 倍，属过拟合，3.1 收缩到 0.95–1.10
+//   年龄系数 = 发币窗口曲线（非单调）：<90 天 0.90（还没站稳）、90–180 天 1.00、
+//              180–730 天 1.08（黄金发币窗口）、730–1460 天 1.00、>1460 天 0.85
+//              （钉子户）、未知 0.95
+//   分类系数 = 各分类已发币协议残差比 median(mcap/TVL^0.60) ÷ 全市场残差中位数，
+//              再做贝叶斯平滑 (n·f + 5) / (n + 5)，clamp 到 [0.75, 1.35]；
+//              与 A 用同一残差口径，不再像 radar-3 那样用 mcap/TVL 重复惩罚大 TVL 赛道，
+//              也不再用“少于 3 个回落 1.0”的阶跃规则
+//   多链系数 = 1 + 0.04 × ln(链数)（对数平滑，边际递减）
 //   隐含价值 = max(1, round(五项相乘))
 //
 // 为什么不用 radar-2 的 TVL × 0.25：TVL 横跨几个数量级，三个乘数合计只在
-// 0.38–1.84 倍之间浮动，榜单基本等于 TVL 排序，区分度先天不足；指数 0.75 把
-// 100 倍 TVL 差距压到约 32 倍，让动量、年龄、赛道排得动名次。A 与分类系数用
-// 快照内已发币协议的真实市值反推，不再拍脑袋。
+// 0.38–1.84 倍之间浮动，榜单基本等于 TVL 排序，区分度先天不足；指数 0.60 把
+// 100 倍 TVL 差距压到约 16 倍，让动量、年龄、赛道排得动名次。A 与分类系数用
+// 快照内已发币协议的真实市值反推，不再拍脑袋。radar-3.1 的参数选择经样本内回测
+// 与 20 次重复五折交叉验证：中位绝对对数误差与 Spearman 均优于 radar-3
+// （见 scripts/backtest.mjs）。
 //
-// 榜单覆盖快照观察名单的全部 40 个协议（下限，不是上限），再按 radar-3 预打分
+// 榜单覆盖快照观察名单的全部 40 个协议（下限，不是上限），再按 radar-3.1 预打分
 // 取 160 个观察名单之下、未记录到代币、可排名的协议，共 200 行；另附 24 个
 // 已发币协议只作市场对照，不参与排名。任何协议名都不特殊处理：同一函数给每一行打分。
 
@@ -58,20 +66,20 @@ export interface ModelConstants {
   unknown_age: number;
 }
 
-/** radar-3 的固定公式常数（规模系数 A 与分类系数由快照校准，不写死）。 */
+/** radar-3.1 的固定公式常数（规模系数 A 与分类系数由快照校准，不写死）。 */
 export const FORMULA = {
-  tvl_exponent: 0.75,
-  growth_weight: 1.0,
-  growth_floor: -80,
-  growth_cap: 300,
-  missing_growth: 0.95,
+  tvl_exponent: 0.6,
+  growth_weight: 0.1,
+  growth_floor: -50,
+  growth_cap: 100,
+  missing_growth: 0.98,
   unknown_age: 0.95,
 } as const;
 
 /** 模型版本号：仪表盘会写明，便于区分。 */
-export const MODEL_VERSION = 'radar-3';
+export const MODEL_VERSION = 'radar-3.1';
 
-/** 观察名单之下补多少行早期协议（按 radar-3 预打分取）。 */
+/** 观察名单之下补多少行早期协议（按 radar-3.1 预打分取）。 */
 export const EARLY_ROWS = 160;
 
 /** 已发币对照带多少行（按市值取）。 */
@@ -80,9 +88,9 @@ export const LIVE_ROWS = 24;
 /** 按快照内已发币协议的真实市值校准出来的模型。 */
 export interface Calibration {
   model: ModelConstants;
-  /** 每个分类的校准系数；已发币协议少于 3 个的分类不在其中，用 1.0。 */
+  /** 每个分类的校准系数（残差比 + 贝叶斯平滑）；无已发币样本的分类不在其中，用 1.0。 */
   category_mult: Record<string, number>;
-  /** 全市场 mcap/TVL 中位数（去极值后）。 */
+  /** 全市场残差 mcap/TVL^α 中位数（去极值后）。 */
   overall_median: number;
   /** 参与校准的已发币协议数：去极值后 / 去极值前。 */
   listed_kept: number;
@@ -108,14 +116,14 @@ function quantile(sorted: number[], q: number): number {
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
 /**
- * 校准：只用快照内已发币协议的真实市值，不引外部数据。
- * 校准口径：已发币、mcap 与 TVL 均为正、不是交易所；再按 mcap/TVL 的 1%–99%
- * 分位去极值。A 取去极值后 mcap / TVL^0.75 的中位数；分类系数取各分类已发币
- * 协议 mcap/TVL 的中位数除以全市场中位数，clamp 到 [0.8, 1.3]。
+ * 校准：只用快照内已发币协议的真实市值，不引外部数据，运行时动态计算不写死。
+ * 校准口径：已发币、mcap 与 TVL 均大于 1 万美元（滤尘埃协议）、不是交易所；
+ * 再按 mcap/TVL 的 1%–99% 分位去极值。A 取去极值后 mcap / TVL^α 的中位数；
+ * 分类系数取各分类残差中位数除以全市场残差中位数，贝叶斯平滑后 clamp [0.75, 1.35]。
  */
 export function calibrate(snapshot: Snapshot): Calibration {
   const listed = snapshot.protocols.filter(
-    (p) => p.mcap_usd !== null && p.mcap_usd > 0 && p.tvl_usd > 0 && p.category !== 'CEX',
+    (p) => p.mcap_usd !== null && p.mcap_usd > 10_000 && p.tvl_usd > 10_000 && p.category !== 'CEX',
   );
   const ratios = listed.map((p) => p.mcap_usd! / p.tvl_usd).sort((a, b) => a - b);
   const lo = quantile(ratios, 0.01);
@@ -128,24 +136,19 @@ export function calibrate(snapshot: Snapshot): Calibration {
     .map((p) => p.mcap_usd! / Math.pow(p.tvl_usd, FORMULA.tvl_exponent))
     .sort((a, b) => a - b);
   const A = median(aValues);
-  const overallMedian = median(
-    kept.map((p) => p.mcap_usd! / p.tvl_usd).sort((a, b) => a - b),
-  );
+  const overallMedian = A; // 全市场残差中位数，与 A 同口径
   const byCategory = new Map<string, number[]>();
   for (const p of kept) {
     if (p.category === null) continue;
     const arr = byCategory.get(p.category) ?? [];
-    arr.push(p.mcap_usd! / p.tvl_usd);
+    arr.push(p.mcap_usd! / Math.pow(p.tvl_usd, FORMULA.tvl_exponent));
     byCategory.set(p.category, arr);
   }
   const category_mult: Record<string, number> = {};
   for (const [cat, arr] of byCategory) {
-    if (arr.length < 3) continue;
-    category_mult[cat] = clamp(
-      median(arr.sort((a, b) => a - b)) / overallMedian,
-      0.8,
-      1.3,
-    );
+    const raw = median(arr.sort((a, b) => a - b)) / overallMedian;
+    // 贝叶斯平滑：样本越少越向 1.0 收缩，替代“少于 3 个回落 1.0”的阶跃规则
+    category_mult[cat] = clamp((arr.length * raw + 5) / (arr.length + 5), 0.75, 1.35);
   }
   return {
     model: {
@@ -164,22 +167,23 @@ export function calibrate(snapshot: Snapshot): Calibration {
   };
 }
 
-/** 年龄系数（发币紧迫性衰减）：跑得越久还没发币，发币的紧迫性越低。 */
+/** 年龄系数（发币窗口曲线，非单调）：太新还没站稳，6–24 个月是黄金发币窗口，
+ *  超过 4 年还没发币的“钉子户”紧迫性最低。 */
 export function ageMultiplier(age: number | null): number {
   if (age === null) return FORMULA.unknown_age;
-  if (age < 180) return 1.05;
-  if (age < 365) return 1.0;
-  if (age < 730) return 0.95;
-  if (age < 1095) return 0.9;
+  if (age < 90) return 0.9;
+  if (age < 180) return 1.0;
+  if (age <= 730) return 1.08;
+  if (age <= 1460) return 1.0;
   return 0.85;
 }
 
-/** 多链系数：覆盖的链越多，分值略高，上限 1.10。 */
+/** 多链系数：对数平滑，覆盖的链越多分值略高，边际递减。 */
 export function breadthMultiplier(chains: string[]): number {
-  return 1 + Math.min(Math.max(chains.length - 1, 0), 5) * 0.02;
+  return 1 + 0.04 * Math.log(Math.max(chains.length, 1));
 }
 
-/** 分类系数（校准版）：该分类已发币协议少于 3 个或未在校准里时回落到 1.0。 */
+/** 分类系数（校准版）：无已发币样本的分类回落到 1.0。 */
 export function categoryMultCalibrated(category: string | null, cal: Calibration): number {
   if (category === null) return 1.0;
   return cal.category_mult[category] ?? 1.0;
@@ -299,7 +303,7 @@ export interface ImpliedBreakdown {
   age: number | null;
 }
 
-/** 一个协议的隐含价值及分项系数（radar-3）。 */
+/** 一个协议的隐含价值及分项系数（radar-3.1）。 */
 export function impliedValue(
   protocol: SnapshotProtocol,
   asOf: string,
@@ -393,7 +397,8 @@ function bySlug(protocols: SnapshotProtocol[]): Map<string, SnapshotProtocol> {
   return new Map(protocols.map((p) => [p.slug, p]));
 }
 
-/** 榜单：观察名单全部 + 观察名单之下按 radar-3 预打分取前 160 个可排名协议，按隐含价值排序。 */
+/** 榜单：观察名单全部 + 观察名单之下按 radar-3.1 预打分取前 160 个可排名协议，
+ *  200 行统一按隐含价值降序（观察名单不固定排在前面）。 */
 export function buildBoard(snapshot: Snapshot, cal: Calibration = calibrate(snapshot)): BoardRow[] {
   const index = bySlug(snapshot.protocols);
   const chosen = new Map<string, SnapshotProtocol>();

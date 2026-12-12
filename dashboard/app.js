@@ -206,7 +206,7 @@
       '<div><span>代币状态</span><b>快照未记录到代币</b></div>' +
       '</div>' +
       '<h3>隐含价值怎么算出来</h3>' +
-      '<p>基础值 A × TVL^0.75 = ' + fmtUsd(base) + '（A = ' + DATA.model.base_multiple.toFixed(2) +
+      '<p>基础值 A × TVL^' + DATA.model.tvl_exponent + ' = ' + fmtUsd(base) + '（A = ' + DATA.model.base_multiple.toFixed(2) +
       '，由快照内已发币协议校准）；增长系数 ' + r.growth_multiplier +
       '；年龄系数（发币紧迫性） ' + r.age_multiplier + '；分类系数 ' + r.category_multiplier +
       '；多链系数 ' + r.breadth_multiplier +
@@ -237,14 +237,14 @@
 
   // ---- 方法论 ----
   document.getElementById('methodText').textContent =
-    '隐含价值 = A × TVL^0.75 × 增长系数 × 年龄系数 × 分类系数 × 多链系数。' +
+    '隐含价值 = A × TVL^' + DATA.model.tvl_exponent + ' × 增长系数 × 年龄系数 × 分类系数 × 多链系数。' +
     'A = ' + DATA.model.base_multiple.toFixed(2) + '，由快照内已发币协议的真实市值校准' +
-    '（mcap / TVL^0.75 的中位数，去极值后）；' +
-    '增长系数 = 1 + clamp(7 日变化，-80%，300%)（未公布按 0.95 算，缺失数据小惩罚）；' +
-    '年龄系数：上线不足 180 天 1.05、180–365 天 1.00、1–2 年 0.95、2–3 年 0.90、3 年以上 0.85、' +
-    '未知 0.95——跑得越久还没发币，发币的紧迫性越低；' +
-    '分类系数由各分类已发币协议 mcap/TVL 的中位数校准（少于 3 个按 1.00 算），clamp 到 0.80–1.30；' +
-    '多链系数 = 1 + min(链数 - 1，5) × 0.02。' +
+    '（mcap / TVL^' + DATA.model.tvl_exponent + ' 的中位数，去极值后）；指数由已发币协议回归与交叉验证选定；' +
+    '增长系数 = 1 + 0.10 × clamp(7 日变化，-50%，100%)（未公布按 0.98 算）——7 日 TVL 变化对市值的弹性远小于 1，只做温和修正；' +
+    '年龄系数（发币窗口）：上线不足 90 天 0.90、90–180 天 1.00、180–730 天 1.08（黄金发币窗口）、' +
+    '730–1460 天 1.00、1460 天以上 0.85、未知 0.95；' +
+    '分类系数由各分类已发币协议残差 mcap/TVL^' + DATA.model.tvl_exponent + ' 的中位数校准，贝叶斯平滑后 clamp 到 0.75–1.35；' +
+    '多链系数 = 1 + 0.04 × ln(链数)。' +
     '这是本作品自己的主张，不是 make.fun 或 DefiLlama 的说法；模型版本 ' + DATA.model_version + '。';
 
   // ---- 按 view 渲染 ----
