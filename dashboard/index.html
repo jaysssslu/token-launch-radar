@@ -13,7 +13,7 @@
 <div class="mark" aria-hidden="true"><span></span></div>
 <div>
 <h1>TOKEN LAUNCH RADAR</h1>
-<p>无代币协议 · 隐含发行价值研究终端</p>
+<p>下一个值得埋伏的发币协议 · 按隐含价值排序 · 每行附 Bear–Bull 区间与六步计划</p>
 </div>
 </div>
 <div class="meta" id="metaLine">加载数据中…</div>
@@ -32,16 +32,14 @@
 <div class="grid-main">
 <article class="card">
 <div class="card-h">
-<h2>TVL → 市值 · 对数拟合</h2>
-<div class="legend">
-<span><i class="dot d-live"></i>已发币实际</span>
-<span><i class="dot d-under"></i>市值低于模型 Top5</span>
-<span><i class="dot d-over"></i>市值高于模型 Top5</span>
-<span><i class="swatch"></i>拟合线 ±1σ</span>
+<h2>🏆 隐含价值 Top10 · 先看这里</h2>
+<a class="more" href="#board">完整 200 行榜单 →</a>
 </div>
-</div>
-<div id="scatter" class="chart"></div>
-<p class="note" id="scatterNote"></p>
+<div class="twrap"><table class="tbl" id="top12Tbl">
+<thead><tr><th>#</th><th>协议</th><th>分类</th><th class="r">TVL</th><th class="r">7日</th>
+<th class="r">隐含价值</th><th class="r">Bear – Bull 区间</th><th class="r">隐含/TVL</th><th>分级</th></tr></thead>
+<tbody id="top12Body"></tbody>
+</table></div>
 </article>
 <aside class="side">
 <article class="card">
@@ -60,14 +58,16 @@
 </div>
 <article class="card">
 <div class="card-h">
-<h2>隐含价值 Top12</h2>
-<a class="more" href="#board">完整 200 行榜单 →</a>
+<h2>TVL → 市值 · 对数拟合</h2>
+<div class="legend">
+<span><i class="dot d-live"></i>已发币实际</span>
+<span><i class="dot d-under"></i>市值低于模型 Top5</span>
+<span><i class="dot d-over"></i>市值高于模型 Top5</span>
+<span><i class="swatch"></i>拟合线 ±1σ</span>
 </div>
-<div class="twrap"><table class="tbl" id="top12Tbl">
-<thead><tr><th>#</th><th>协议</th><th>分类</th><th class="r">TVL</th><th class="r">7日</th>
-<th class="r">隐含价值</th><th class="r">Bear – Bull 区间</th><th class="r">隐含/TVL</th><th>分级</th></tr></thead>
-<tbody id="top12Body"></tbody>
-</table></div>
+</div>
+<div id="scatter" class="chart"></div>
+<p class="note" id="scatterNote"></p>
 </article>
 <article class="card card-live" id="liveCard">
 <div class="card-h">

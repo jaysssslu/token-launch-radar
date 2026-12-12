@@ -1,6 +1,6 @@
 *{box-sizing:border-box}
 :root{--bg:#0b0f14;--panel:#10161f;--panel2:#0d131b;--line:#1e2936;--line2:#28364a;--tx:#e6edf3;--mut:#8b98a9;--dim:#5d6b7d;--acc:#35d0ba;--blue:#4cc2ff;--gold:#e3b341;--red:#f26d6d;--vio:#a78bfa;--grn:#3fb68b;--slate:#7d8ca3;--mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,"Liberation Mono",monospace;}
-body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.55 -apple-system,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.6 -apple-system,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif}
 .wrap{max-width:1400px;margin:0 auto;padding:0 18px}
 a{color:var(--blue);text-decoration:none}
 a:hover{text-decoration:underline}
@@ -15,7 +15,7 @@ td.r,th.r,.kpi b,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums
 .mark{width:34px;height:34px;flex:none;border:1px solid var(--acc);border-radius:50%;position:relative}
 .mark:before{content:"";position:absolute;inset:7px;border:1px solid rgba(53,208,186,.45);border-radius:50%}
 .mark span{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:var(--acc);box-shadow:9px -8px 0 -1px var(--gold)}
-.brand h1{margin:0;font-size:19px;letter-spacing:.14em;font-weight:700;white-space:nowrap}
+.brand h1{margin:0;font-size:24px;letter-spacing:.14em;font-weight:700;white-space:nowrap}
 .brand p{margin:1px 0 0;color:var(--mut);font-size:12px;letter-spacing:.06em}
 .meta{color:var(--mut);font-size:12px;text-align:right;font-family:var(--mono);line-height:1.7;overflow-wrap:anywhere}
 .meta b{color:var(--acc);font-weight:600}
@@ -28,7 +28,7 @@ main{padding:16px 0 8px}
 
 .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:14px;min-width:0}
 .card-h{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
-.card-h h2{margin:0;font-size:15px;letter-spacing:.05em;font-weight:650}
+.card-h h2{margin:0;font-size:17px;letter-spacing:.05em;font-weight:650}
 .tag{font:600 10.5px var(--mono);letter-spacing:.1em;color:var(--acc);border:1px solid rgba(53,208,186,.4);padding:2px 8px;border-radius:20px;white-space:nowrap}
 .t-good{color:var(--gold);border-color:rgba(227,179,65,.45)}
 .t-bad{color:var(--red);border-color:rgba(242,109,109,.45)}
@@ -41,7 +41,7 @@ main{padding:16px 0 8px}
 .kpi:nth-child(1){border-top-color:var(--acc)}
 .kpi:nth-child(3){border-top-color:var(--gold)}
 .kpi>span{display:block;color:var(--mut);font-size:12px;letter-spacing:.08em;margin-bottom:5px}
-.kpi b{display:block;font-size:25px;font-weight:650;line-height:1.2;overflow-wrap:anywhere}
+.kpi b{display:block;font-size:28px;font-weight:650;line-height:1.2;overflow-wrap:anywhere}
 .kpi b small{font-size:13px;color:var(--mut);font-weight:500}
 .kpi p{margin:5px 0 0;color:var(--mut);font-size:12px;line-height:1.6;overflow-wrap:anywhere}
 .kpi p .mono{color:var(--tx)}
@@ -71,14 +71,14 @@ main{padding:16px 0 8px}
 .twrap{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--panel2)}
 .tbl{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
 .tbl th{color:var(--mut);font-weight:600;font-size:11.5px;letter-spacing:.06em;text-align:left;padding:8px 10px;background:#121a26;border-bottom:1px solid var(--line2);white-space:nowrap;position:sticky;top:0}
-.tbl td{padding:7px 10px;border-bottom:1px solid #161f2b;vertical-align:top}
+.tbl td{padding:9px 10px;border-bottom:1px solid #161f2b;vertical-align:top}
 .tbl tbody tr:last-child td{border-bottom:0}
 .tbl tbody tr[data-slug]{cursor:pointer}
 .tbl tbody tr[data-slug]:hover td{background:#141e2c}
 .tbl .rk{font-family:var(--mono);color:var(--dim)}
-.tbl .nm{font-weight:600;overflow-wrap:anywhere;min-width:110px}
+.tbl .nm{font-weight:650;min-width:130px}
 .tbl .nm small{display:block;color:var(--mut);font-weight:400;font-size:11.5px}
-.tbl .cat,.tbl .chn{color:var(--mut);overflow-wrap:anywhere;min-width:76px}
+.tbl .cat,.tbl .chn{color:var(--mut);font-size:13px}
 .tbl .chn{min-width:96px;font-size:12px}
 .tbl td.r{white-space:nowrap}
 .tbl .iv{font-weight:700;color:var(--tx)}

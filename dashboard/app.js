@@ -67,7 +67,7 @@ function nameCell(r) {
   return '<td class="nm">'+esc(r.name || r.slug) +
   (watchOf(r) ? '<span class="star" title="观察名单">★</span>' : '') +
   (flagsOf(r).length ? '<span class="flagdot" title="有风险红标">⚑</span>' : '') +
-  '<small>'+esc(r.slug || '')+'</small></td>';
+  '</td>';
 }
 function flagsOf(r) {
   if (Array.isArray(r.flags)) return r.flags.filter(Boolean).map(String);
@@ -210,17 +210,15 @@ function renderKpis() {
   var listed=num(K.listed) != null ? K.listed : (D.live_size || live.length);
   var watch=num(K.watchlist) != null ? K.watchlist : (D.watchlist_size || rows.filter(watchOf).length);
   var med=cvVal('medale'), sp=cvVal('spearman'), t12=cvVal('top12'), cov=coverage();
+  var totalIv=rows.reduce(function (s, r) { return s+(num(r.implied_value_usd) || 0); }, 0);
+  var top1=rows[0];
   $('kpis').innerHTML =
-  kpiCard('协议总数', protocols+' <small>个</small>',
-  'pre-token 榜单 <span class="mono">'+(D.board_size || rows.length)+'</span> · 已发币对照 <span class="mono">'+listed+'</span>') +
-  kpiCard('观察名单', watch+' <small>个</small>',
-  '早期池 <span class="mono">'+(D.early_size != null ? D.early_size : Math.max(0, rows.length - watch)) +
-  '</span> · TVL 门槛 <span class="mono">'+fmt$(D.floor_usd)+'</span>') +
-  kpiCard('交叉验证 CV', (med == null ? '—' : med.toFixed(3))+' <small>MedALE</small>',
-  'Spearman <span class="mono">'+(sp == null ? '—' : sp.toFixed(3))+'</span> · Top12 命中 <span class="mono">' +
-  (t12==null?'—':t12.toFixed(1)+'/12')+'</span>') +
-  kpiCard('区间覆盖率', fmtRate(cov),
-  'Bear–Bull 共形区间实测覆盖 · σ <span class="mono">'+(fit ? fit.sigma.toFixed(2) : '—')+'</span>');
+  kpiCard('榜单协议', (D.board_size || rows.length)+' <small>个</small>',
+  '观察名单 <span class="mono">'+watch+'</span> 全覆盖 · 早期池 <span class="mono">'+(D.early_size != null ? D.early_size : rows.length-watch)+'</span>') +
+  kpiCard('总隐含价值', fmt$(totalIv), '200 个协议隐含发行价值合计') +
+  kpiCard('榜首', top1 ? esc(top1.name) : '—',
+  top1 ? '隐含 <span class="mono">'+fmt$(top1.implied_value_usd)+'</span> · TVL <span class="mono">'+fmt$(top1.tvl_usd)+'</span>' : '') +
+  kpiCard('怎么用', '看 Top10', '点任意行看区间、风险与六步挖矿计划');
   var oofN=D.validation && Array.isArray(D.validation.oof) ? D.validation.oof.length : null;
   $('valKpis').innerHTML =
   kpiCard('MedALE（中位绝对 log 误差）', med == null ? '—' : med.toFixed(3), '越小越准 · OOF 样本 <span class="mono">'+(oofN == null ? '—' : oofN)+'</span>') +
@@ -327,7 +325,7 @@ function rowCells(r, full) {
   return s;
 }
 function renderTop12() {
-  $('top12Body').innerHTML=rows.slice(0, 12).map(function (r) {
+  $('top12Body').innerHTML=rows.slice(0, 10).map(function (r) {
   return '<tr data-slug="'+esc(r.slug)+'">'+rowCells(r, false)+'</tr>';
   }).join('') || '<tr><td colspan="9" class="empty">榜单为空</td></tr>';
 }

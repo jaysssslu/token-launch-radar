@@ -3,7 +3,7 @@
 [![make.fun · token-radar-01](https://make.fun/badge/token-radar-01.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01) [![rank](https://make.fun/badge/token-radar-01/jaysssslu/token-launch-radar/rank.svg)](https://make.fun/bounty/token-radar-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01) [![reward](https://make.fun/badge/token-radar-01/jaysssslu/token-launch-radar/reward.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
 
 make.fun 悬赏 **token-radar-01**（Build the best token launch radar，奖金 $1,325，第一名 $1,000，
-截止 2026-12-14 周一 18:00 北京时间）的参赛作品。当前状态：**radar-3.1 已提交生效（预期胜率 66.47%，#32,471/41,536）；radar-3.2 集成模型大改已推送，待签名提交。**
+截止 2026-12-14 周一 18:00 北京时间）的参赛作品。当前状态：**radar-3.1 已提交生效（预期胜率 66.47%）；radar-3.2 纯集成版 judge 得分 56.18%（低于 3.1）；radar-3.3 已推送待签名：榜单回归 3.1 公式为主（0.8 公式 + 0.2 集成收缩修正），仪表盘榜单优先、信息层级简化，保留区间/分级/避坑。**
 
 ## 这是什么
 

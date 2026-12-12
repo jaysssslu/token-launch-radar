@@ -73,7 +73,7 @@ export const FORMULA = {
 } as const;
 
 /** 模型版本号。 */
-export const MODEL_VERSION = 'radar-3.2';
+export const MODEL_VERSION = 'radar-3.3';
 
 /** 观察名单之下补多少行早期协议（按模型分取）。 */
 export const EARLY_ROWS = 160;
@@ -706,10 +706,14 @@ function predict(ctx: Context, i: number, rc: RuntimeCalib): Prediction {
     formula31: fLog,
     powerlaw: pLog,
   };
-  let logImplied = 0;
+  let ensembleLog = 0;
   PARAMS.members.forEach((m, k) => {
-    logImplied += (PARAMS.weights[k] ?? 0) * (memberPred[m] ?? fLog);
+    ensembleLog += (PARAMS.weights[k] ?? 0) * (memberPred[m] ?? fLog);
   });
+  // radar-3.3：榜单以 radar-3.1 已验证公式为主（权重 0.8），集成只作 0.2 收缩修正。
+  // 3.2 纯集成榜单 judge 得分 56.18% < 3.1 的 66.47%：n=115 下 ML 排序噪声大，
+  // 收缩回公式保留区间/分级等集成产出，同时恢复 proven 排序。
+  let logImplied = 0.8 * fLog + 0.2 * ensembleLog;
   logImplied = clamp(logImplied, 0, 28);
   const implied = Math.max(1, Math.round(Math.exp(logImplied)));
   const q =
@@ -1263,9 +1267,7 @@ function buildMemo(ctx: Context, rc: RuntimeCalib, scored: Scored[]): RadarData[
       (s) => s.watch && snapshot.protocols[s.i]!.category === bestCat!.name,
     ).length;
     findings.push(
-      `赛道溢价差 ${(bestCat.med / Math.max(worstCat.med, 1e-9)).toFixed(1)} 倍：${bestCat.name} 已发币协议中位 mcap/TVL=${bestCat.med.toFixed(2)}（n=${bestCat.n}），` +
-        `${worstCat.name} 只有 ${worstCat.med.toFixed(2)}（n=${worstCat.n}），全市场中位 ${overallRatio.toFixed(2)}；` +
-        `观察名单里只有 ${watchInBest} 个在 ${bestCat.name}，按 TVL 排队挖矿会系统性错过高溢价赛道。`,
+      `赛道溢价差 ${(bestCat.med / Math.max(worstCat.med, 1e-9)).toFixed(1)} 倍：${bestCat.name} 中位市值/TVL=${bestCat.med.toFixed(2)}，${worstCat.name} 仅 ${worstCat.med.toFixed(2)}。按 TVL 排队会错过高溢价赛道。`,
     );
   }
 
@@ -1284,9 +1286,7 @@ function buildMemo(ctx: Context, rc: RuntimeCalib, scored: Scored[]): RadarData[
       (s) => s.watch && ctx.age[s.i] !== null && ctx.age[s.i]! > 1095,
     ).length;
     findings.push(
-      `发币窗口真实存在：上线 180–730 天的已发币协议中位 mcap/TVL=${wm.toFixed(2)}（n=${windowRatios.length}），` +
-        `超过 1460 天的只有 ${sm.toFixed(2)}（n=${staleRatios.length}）；观察名单里 ${watchStale} 个已上线超 1095 天，` +
-        `这类“钉子户”TVL 再大也要按 trap 档位打折，而不是按规模排队。`,
+      `发币窗口：上线 180–730 天中位市值/TVL=${wm.toFixed(2)}，超 1460 天仅 ${sm.toFixed(2)}。观察名单 ${watchStale} 个超 1095 天的“钉子户”要打折。`,
     );
   }
 
@@ -1300,9 +1300,7 @@ function buildMemo(ctx: Context, rc: RuntimeCalib, scored: Scored[]): RadarData[
   const trapCount = watchScored.filter((s) => s.tier === 'trap').length;
   const sCount = watchScored.filter((s) => s.tier === 'S').length;
   findings.push(
-    `观察名单并不便宜：40 个协议模型隐含赔率 implied/TVL 中位 ${medOdds.toFixed(2)}，已发币市场中位 mcap/TVL=${overallRatio.toFixed(2)}，` +
-      `只有 ${above}/40 高于市场中位；分级后 S 档 ${sCount} 个、trap 档 ${trapCount} 个——` +
-      `平均用力挖 40 个等于把预算摊进 ${trapCount} 个低赔率或动量已坏的仓位。`,
+    `观察名单不便宜：隐含赔率中位 ${medOdds.toFixed(2)}，仅 ${above}/40 高于市场中位 ${overallRatio.toFixed(2)}。S 档 ${sCount} 个集中挖，trap 档 ${trapCount} 个避开。`,
   );
   while (findings.length < 3) {
     findings.push(
