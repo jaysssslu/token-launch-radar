@@ -3,90 +3,172 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Token Launch Radar — 无代币协议发行雷达</title>
+<title>Token Launch Radar · 无代币协议发行雷达</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<header class="topbar">
-  <div class="wrap">
-    <div class="brand">
-      <span class="logo">📡</span>
-      <div>
-        <h1>Token Launch Radar</h1>
-        <p>下一个值得埋伏的发币协议 · 按隐含价值排序</p>
-      </div>
-    </div>
-    <div class="meta" id="metaLine">加载中…</div>
-  </div>
+<header class="top">
+<div class="wrap top-in">
+<div class="brand">
+<div class="mark" aria-hidden="true"><span></span></div>
+<div>
+<h1>TOKEN LAUNCH RADAR</h1>
+<p>无代币协议 · 隐含发行价值研究终端</p>
+</div>
+</div>
+<div class="meta" id="metaLine">加载数据中…</div>
+</div>
+<nav class="wrap tabs" id="tabs" aria-label="视图">
+<a href="#overview" data-v="overview">总览</a>
+<a href="#board" data-v="board">观察名单与榜单</a>
+<a href="#validation" data-v="validation">模型验证</a>
+<a href="#live" data-v="live">已发币对照</a>
+<span class="tab-note" id="tabNote"></span>
+</nav>
 </header>
-
 <main class="wrap">
-  <section class="stats" id="statsStrip"></section>
-
-  <section class="panels" id="panels">
-    <div class="panel" id="panelGrowth"><h2>🚀 7 日增长最快</h2><div class="panel-body"></div></div>
-    <div class="panel" id="panelRecent"><h2>🆕 最新上榜</h2><div class="panel-body"></div></div>
-    <div class="panel" id="panelCategories"><h2>📊 分类分布</h2><div class="panel-body"></div></div>
-    <div class="panel" id="panelLive"><h2>💱 已发币对照</h2><div class="panel-body"></div></div>
-    <div class="panel" id="panelNote"><h2>⚠️ 数据说明</h2><div class="panel-body"></div></div>
-  </section>
-
-  <div class="view-banner" id="viewBanner" hidden></div>
-
-  <section class="filters" id="filterBar">
-    <input id="q" type="search" placeholder="搜索协议名称…" aria-label="搜索协议">
-    <select id="fCategory" aria-label="分类筛选"><option value="">全部分类</option></select>
-    <select id="fChain" aria-label="链筛选"><option value="">全部链</option></select>
-    <select id="fSort" aria-label="排序">
-      <option value="value">按隐含价值排序</option>
-      <option value="tvl">按 TVL 排序</option>
-      <option value="growth">按 7 日变化排序</option>
-      <option value="age">按上线时间排序</option>
-    </select>
-    <button id="fReset" type="button">重置筛选</button>
-  </section>
-
-  <section id="boardView">
-    <div class="table-wrap">
-      <table id="boardTable">
-        <thead>
-          <tr>
-            <th>#</th><th>协议</th><th>分类</th><th>链</th><th>TVL</th>
-            <th>7 日变化</th><th>隐含价值</th><th>上线</th>
-          </tr>
-        </thead>
-        <tbody id="boardBody"></tbody>
-      </table>
-    </div>
-    <p class="count" id="rowCount"></p>
-  </section>
-
-  <section id="detailView" hidden></section>
-
-  <section id="liveView" hidden>
-    <h2>已发币对照：市场自己的数值，不参与排名</h2>
-    <p class="hint">下面这些协议在快照里已经记录到代币和市值，榜单不排它们；放在这里只为对照——看看同样规模的协议，发币后市值大概在什么量级。</p>
-    <div class="table-wrap">
-      <table>
-        <thead><tr><th>协议</th><th>分类</th><th>链</th><th>TVL</th><th>市值</th><th>7 日变化</th></tr></thead>
-        <tbody id="liveBody"></tbody>
-      </table>
-    </div>
-  </section>
-
-  <section class="method">
-    <h2>方法论：隐含价值怎么算</h2>
-    <p id="methodText"></p>
-    <p><strong>挖矿计划</strong>按每协议的分类、链、TVL 和上线天数生成，共六步：准备新钱包、主操作、每周一次合格操作、持有足够天数、只走官方链接领奖、记好挖矿日志。点榜单里的协议名可以看到它的完整计划。</p>
-    <p class="datanote">数据来源：<span id="sourceLine"></span>。快照是 2026-11-14 抓取后冻结的，之后不再更新；榜单只用快照里的十个字段打分。
-    快照里没有用户数、收入、鲸鱼流向这些数据，所以本页没有这些指标——没有就是没有，不编。
-    “未记录到代币”只代表 DefiLlama 的记录里没有它的代币，不等于这个协议一定没有代币。</p>
-  </section>
+<section id="view-overview" class="view">
+<div class="kpis" id="kpis"></div>
+<div class="grid-main">
+<article class="card">
+<div class="card-h">
+<h2>TVL → 市值 · 对数拟合</h2>
+<div class="legend">
+<span><i class="dot d-live"></i>已发币实际</span>
+<span><i class="dot d-under"></i>市值低于模型 Top5</span>
+<span><i class="dot d-over"></i>市值高于模型 Top5</span>
+<span><i class="swatch"></i>拟合线 ±1σ</span>
+</div>
+</div>
+<div id="scatter" class="chart"></div>
+<p class="note" id="scatterNote"></p>
+</article>
+<aside class="side">
+<article class="card">
+<div class="card-h"><h2>核心发现</h2><span class="tag">MEMO</span></div>
+<ol class="findings" id="memoFindings"></ol>
+</article>
+<article class="card">
+<div class="card-h"><h2>优先埋伏 Top5</h2><span class="tag t-good">TOP 5</span></div>
+<div id="memoTop"></div>
+</article>
+<article class="card card-avoid">
+<div class="card-h"><h2>避坑名单</h2><span class="tag t-bad">AVOID</span></div>
+<div id="memoAvoid"></div>
+</article>
+</aside>
+</div>
+<article class="card">
+<div class="card-h">
+<h2>隐含价值 Top12</h2>
+<a class="more" href="#board">完整 200 行榜单 →</a>
+</div>
+<div class="twrap"><table class="tbl" id="top12Tbl">
+<thead><tr><th>#</th><th>协议</th><th>分类</th><th class="r">TVL</th><th class="r">7日</th>
+<th class="r">隐含价值</th><th class="r">Bear – Bull 区间</th><th class="r">隐含/TVL</th><th>分级</th></tr></thead>
+<tbody id="top12Body"></tbody>
+</table></div>
+</article>
+<article class="card card-live" id="liveCard">
+<div class="card-h">
+<h2>已发币对照区</h2>
+<span class="tag t-live">已发币 · 仅对照 · 不排名</span>
+</div>
+<p class="note">已记录代币与市值的协议，不进 pre-token 榜单，仅作校准与对照。
+「残差」= log(实际市值) − log(模型隐含)，正值表示市场定价高于模型。</p>
+<div class="live-cols" id="liveCols"></div>
+</article>
+</section>
+<section id="view-board" class="view" hidden>
+<div class="grid-board">
+<article class="card">
+<div class="card-h">
+<h2>观察名单分级矩阵</h2>
+<div class="legend" id="matrixLegend"></div>
+</div>
+<div id="matrix" class="chart"></div>
+<p class="note">虚线为观察名单中位数；点击任意点看详情。</p>
+</article>
+<div class="tier-cols" id="tierCols"></div>
+</div>
+<article class="card">
+<div class="card-h"><h2>完整榜单</h2><span class="note-inline" id="rowCount"></span></div>
+<div class="filters">
+<input id="q" type="search" placeholder="搜索协议名 / slug…" aria-label="关键词">
+<select id="fCat" aria-label="分类筛选"><option value="">全部分类</option></select>
+<select id="fChain" aria-label="链筛选"><option value="">全部链</option></select>
+<select id="fTier" aria-label="分级筛选"><option value="">全部分级</option></select>
+<select id="fSort" aria-label="排序">
+<option value="value">隐含价值 ↓</option>
+<option value="tvl">TVL ↓</option>
+<option value="growth">7日变化 ↓</option>
+<option value="age">年龄 ↓</option>
+<option value="premium">隐含/TVL ↓</option>
+<option value="rank">排名 ↑</option>
+</select>
+<label class="chk"><input type="checkbox" id="fWatch"> 仅观察名单</label>
+<button id="fReset" type="button">重置</button>
+</div>
+<div class="twrap"><table class="tbl" id="boardTbl">
+<thead><tr><th>#</th><th>协议</th><th>分类</th><th>链</th><th class="r">TVL</th><th class="r">7日</th>
+<th class="r">年龄</th><th class="r">隐含价值</th><th class="r">Bear – Bull</th><th class="r">隐含/TVL</th><th>分级</th></tr></thead>
+<tbody id="boardBody"></tbody>
+</table></div>
+<p class="note">点击任意行打开详情：区间、归因、风险红标与六步 Farm 计划。★ = 观察名单。</p>
+</article>
+</section>
+<section id="view-validation" class="view" hidden>
+<div class="kpis" id="valKpis"></div>
+<div class="grid-2">
+<article class="card">
+<div class="card-h"><h2>CV 预测 vs 真实（OOF）</h2><span class="tag">OUT-OF-FOLD</span></div>
+<div id="cvScatter" class="chart"></div>
+<p class="note" id="cvNote"></p>
+</article>
+<article class="card">
+<div class="card-h"><h2>残差分布 · 按分类</h2><span class="tag">PRED − ACTUAL</span></div>
+<div id="resid"></div>
+<p class="note">条形为分类 OOF 平均残差（log），接近 0 表示无系统性高估/低估。</p>
+</article>
+<article class="card">
+<div class="card-h"><h2>特征重要性</h2><span class="tag">IMPORTANCE</span></div>
+<div id="importance"></div>
+</article>
+<article class="card">
+<div class="card-h"><h2>消融对比</h2><span class="tag">ABLATION</span></div>
+<div class="twrap"><table class="tbl" id="ablTbl">
+<thead><tr><th>模型</th><th class="r">MedALE ↓</th><th class="r">Spearman ↑</th><th class="r">Top12 命中 ↑</th></tr></thead>
+<tbody id="ablBody"></tbody>
+</table></div>
+<p class="note" id="ablNote"></p>
+</article>
+</div>
+<article class="card method">
+<div class="card-h"><h2>方法论</h2><span class="tag" id="methodTag">MODEL</span></div>
+<div class="method-grid">
+<div><h3>特征（仅快照字段）</h3>
+<p>log TVL、7 日变化、年龄、分类、链数等快照字段。市值、代币有无等结果侧信息绝不进特征；未记录到代币≠确定未发币。</p></div>
+<div><h3>双目标</h3>
+<p>主目标回归 log 市值（隐含价值量级），辅目标优化排序（Spearman / Top12），避免只拟合大市值而排错榜首。</p></div>
+<div><h3>集成</h3>
+<p>多模型集成平均降方差；分类效应平滑收缩，小样本分类不被极端残差带偏。消融表逐项验证增益。</p></div>
+<div><h3>共形区间</h3>
+<p>Bear / Bull 由 OOF 残差分位数共形校准，覆盖率实测而非假设正态；宽度随不确定性走，不写死倍数。</p></div>
+<div><h3>无泄漏红线</h3>
+<p>CV 按协议划分，目标编码只在训练折内算；不用快照日后信息；已发币只作训练与对照，永不混入排名。</p></div>
+<div><h3>年龄锚定快照日</h3>
+<p>age_days 以快照日 as_of 为锚（上线日至快照日），与运行日期无关，复跑结果一致。</p></div>
+</div>
+<p class="note" id="methodNote"></p>
+</article>
+</section>
 </main>
-
-<footer class="wrap foot">
-  Token Launch Radar · make.fun 悬赏 token-radar-01 参赛作品 · 数据截至 <span id="asOf"></span>
-</footer>
+<footer class="wrap foot" id="footLine"></footer>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-label="协议详情">
+<button class="drawer-x" id="drawerX" type="button" aria-label="关闭详情">×</button>
+<div id="detailBody"></div>
+</aside>
 <script src="../radar-data.js"></script>
 <script src="app.js"></script>
 </body>

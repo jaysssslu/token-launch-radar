@@ -3,7 +3,7 @@
 [![make.fun · token-radar-01](https://make.fun/badge/token-radar-01.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01) [![rank](https://make.fun/badge/token-radar-01/jaysssslu/token-launch-radar/rank.svg)](https://make.fun/bounty/token-radar-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01) [![reward](https://make.fun/badge/token-radar-01/jaysssslu/token-launch-radar/reward.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
 
 make.fun 悬赏 **token-radar-01**（Build the best token launch radar，奖金 $1,325，第一名 $1,000，
-截止 2026-12-14 周一 18:00 北京时间）的参赛作品。当前状态：**radar-2 已提交并进入排名（#38,424/41,404）；radar-3.1 已回测通过并推送，待重新提交。**
+截止 2026-12-14 周一 18:00 北京时间）的参赛作品。当前状态：**radar-3.1 已提交生效（预期胜率 66.47%，#32,471/41,536）；radar-3.2 集成模型大改已推送，待签名提交。**
 
 ## 这是什么
 
@@ -28,44 +28,57 @@ make.fun 悬赏 **token-radar-01**（Build the best token launch radar，奖金 
 “未记录到代币”只代表 DefiLlama 这份记录里没有它的代币信息，不等于这个协议一定没有代币；
 发币与否、什么时候发，本榜单不预测。隐含价值是本作品自己的主张，不是 make.fun 或 DefiLlama 的说法。
 
-## 评分模型（模型版本 radar-3.1，仪表盘“方法论”栏亦有说明）
+## 评分模型（radar-3.2：双目标异构集成 + 共形区间）
 
-**隐含价值** = A × TVL^0.60 × 增长系数 × 年龄系数 × 分类系数 × 多链系数
+radar-3.1 的手写乘性公式保留为集成成员之一，3.2 在其上叠加机器学习集成
+（离线训练 `scripts/train.py`，参数导出 `lib/params.json`，评分容器内纯 Node
+标准库确定性推理，无外部依赖、无网络）：
 
-- 规模：A × TVL^0.60。A 由快照内已发币协议的真实市值校准（mcap / TVL^0.60 的中位数，
-  去极值后，运行时动态计算不写死）。指数 0.60 由已发币协议 ln(mcap) 对 ln(TVL) 的
-  稳健回归（α≈0.49）与交叉验证共同选定；radar-3 拍脑袋用的 0.75 明显偏大，
-  radar-2 的 TVL × 0.25 则基本等于 TVL 排序。
-- 增长系数 = 1 + 0.10 × clamp(7 日变化，-50%，100%)（未公布按 0.98 算）。
-  7 日 TVL 变化对市值的弹性远小于 1（回归 β 为负、回测中权重 0–0.15 最优），
-  radar-3 权重 1.0 让系数在 0.20–4.00 间摆动 20 倍，属过拟合；3.1 收缩到 0.95–1.10。
-- 年龄系数（发币窗口曲线，非单调）：上线不足 90 天 0.90（还没站稳）、90–180 天 1.00、
-  180–730 天 1.08（黄金发币窗口）、730–1460 天 1.00、1460 天以上 0.85（钉子户）、未知 0.95。
-  年龄以快照日 2026-11-14 为锚计算，不用运行时日期。
-- 分类系数：各分类已发币协议残差比 median(mcap/TVL^0.60) ÷ 全市场残差中位数，
-  与 A 同口径（radar-3 用 mcap/TVL 会重复惩罚大 TVL 赛道），再做贝叶斯平滑
-  (n·f + 5) / (n + 5)，clamp 到 0.75–1.35，不再用“少于 3 个回落 1.00”的阶跃规则。
-- 多链系数 = 1 + 0.04 × ln(链数)（对数平滑，边际递减）。
-- 校准样本滤掉 mcap 或 TVL ≤ 1 万美元的尘埃协议，并按 mcap/TVL 1%–99% 分位去极值。
+- **特征（36 维，只用快照字段）**：log TVL、7 日变化 winsorize 对称对数与波动、
+  年龄（锚定快照日 2026-11-14）与发币窗口、链数与主流生态布尔、TVL/链、
+  分类内 TVL 分位数与相对中位、同龄队列分位数与 TVL 速度、分类目标编码与
+  链生态溢价（均 OOF 平滑防泄漏）。红线：`mcap_usd`/`gecko_id`/`symbol`
+  绝不进特征，仅作已发币训练集的标签与划分。
+- **双目标**：同时拟合 `log(mcap)` 与 `log(mcap/TVL)`，后者剥离 TVL 量纲、
+  专学赛道估值倍数；两目标各训 Huber 线性基准、LightGBM（L1 损失）、
+  CatBoost（MAE），加公式与 TVL 幂律共五族，5 折分层 CV 的 OOF 预测用
+  非负权重融合（最小化 MedALE），3 种子 bagging。
+- **Bear/Base/Bull 区间**：OOF 残差共形校准（按分类分桶收缩、样本不足回落
+  全局），P20–P80 区间留一折实测覆盖率 59.4%（目标 60%），不是固定百分比假区间。
+- **观察名单分级**：40 个按隐含赔率 implied/TVL、动量与年龄分为 S-Tier /
+  Early Momentum / Core / Dilution Trap，并对 change_7d 极端、TVL 虚高多链
+  等打风险红标（Wash-Spike / Liquidity Drain / Multi-Chain Thinning）。
+- **挖矿计划**六步注入量化参数：第一步先算资本效率（隐含赔率与预算档位），
+  含退出触发器（7 日变化 < -15% 减仓、< -40% 或 TVL 跌破入场 70% 退出）与
+  稀释风险，每步写明费用与用时。
 
-榜单 200 行 = 观察名单 40 个全覆盖 + 其余未记录到代币协议按模型预打分取前 160，
-统一按隐含价值降序（观察名单不固定排前面）。“未记录到代币”判定同时看
-mcap_usd、gecko_id、symbol 三个字段全为空，避免把已有代币但市值未收录的协议混进来。
+诚实 CV 口径（6 次重复 5 折分层、n=115 校准集、fold 内校准；旧 README 的
+1.1183 是全样本内回测，已纠正）：
 
-回测（`node scripts/backtest.mjs`，128 个已发币协议真实市值作 ground truth）：
-radar-3 → radar-3.1，中位绝对对数误差 1.3551 → 1.1183，Spearman 0.4730 → 0.5306，
-top-12 命中 5/12 → 5/12（赢 2 平 1）。参数另经 20 次重复五折交叉验证
-（校准只用训练折）：中位绝对对数误差中位数 1.3676 → 1.3185，
-Spearman 中位数 0.4224 → 0.4378，样本外同样胜出，不是样本内过拟合。
+| 模型 | MedALE | Spearman | Top-12 |
+|---|---|---|---|
+| 简单 TVL 幂律 | 1.1989 | 0.4920 | 4.00 |
+| radar-3.1 公式 | 1.2044 | 0.4984 | 4.00 |
+| Huber（双目标） | 1.1722 / 1.1909 | 0.4682 / 0.4621 | 4.00 / 4.17 |
+| LightGBM L1（双目标） | 1.2842 / 1.3054 | 0.3910 / 0.4432 | 3.67 / 4.00 |
+| CatBoost MAE（双目标） | 1.3575 / 1.5030 | 0.4026 / 0.4806 | 5.00 / 4.00 |
+| **集成（五族融合）** | **1.1407** | 0.4750 | 4.00 |
 
-**挖矿计划**按每协议的分类、链、TVL 和上线天数生成，共六步。
+n=115 的噪声下 ML 单体不如公式，靠多样性融合 MedALE 赢公式 0.064
+（中位误差 3.34→3.13 倍），Spearman 略低、Top-12 持平——如实记录，不夸大。
+仪表盘「模型验证」页展示 OOF 散点、分类残差、特征重要性与上表消融结果。
+
+榜单 200 行 = 观察名单 40 个全覆盖 + 其余未记录到代币协议按模型分取前 160，
+统一按隐含价值严格降序。“未记录到代币”判定同时看 mcap_usd、gecko_id、
+symbol 三字段全为空。已发币对照 24 行带模型隐含值与残差，明确标注不参与排名。
 
 ## 运行方法
 
 ```bash
 node --version        # 需要 Node.js 22.18+（本机实测 v24.22.1）
 node main.ts --input ../kit/token-radar-01-kit/input/snapshot.json --output out   # 生成榜单与仪表盘数据
-node scripts/backtest.mjs   # 回测：radar-3 vs radar-3.1（通过门槛见脚本头注释）
+node scripts/backtest.mjs   # 旧公式样本内回测对照
+python3 scripts/train.py     # 离线训练集成并导出 lib/params.json（需 sklearn/lightgbm/catboost）
 node server.mjs       # 启动本地服务，打开 http://127.0.0.1:8123/
 node scripts/screenshot.mjs   # 截取三张图到 screenshots/（需先构建出 out/）
 ```
@@ -77,16 +90,19 @@ node scripts/screenshot.mjs   # 截取三张图到 screenshots/（需先构建�
 
 ```text
 main.ts                  # 主程序：读快照 → 打分 → 写 board.json / radar-data.js / dossier.json
-lib/model.ts             # 评分模型、榜单、挖矿计划、快照解析、自检
+lib/model.ts             # 集成推理、榜单、分级、挖矿计划、快照解析、自检
+lib/params.json          # 离线训练导出的模型参数（树/权重/共形分位/CV 证据）
 vendor/makefun-board.ts  # make.fun 官方 dossier 库（原样引用，评分方逐字节比对）
 input/README.md        # 快照来源说明（快照文件本身不进仓库，评分容器挂载 /input/snapshot.json）
 dashboard/               # 静态前端：index.html + app.css + app.js（读 ../radar-data.js，不联网）
-scripts/screenshot.mjs   # 用系统 Chrome（CDP）截三张图
+scripts/screenshot.mjs   # 用系统 Chrome（CDP）截四张图
+scripts/train.py         # 离线训练（不进评分容器运行路径）
 server.mjs               # 零依赖本地静态服务器（默认 8123 端口，服务 out/）
 screenshots/
   1-board-desktop.png    # 桌面端 1440×900 · 榜单
   2-detail-tablet.png    # 平板端 1024×900 · 协议详情
   3-filtered-mobile.png  # 移动端 800×1400 · 筛选视图（官方门槛短边 ≥800）
+  4-validation-desktop.png # 桌面端 1440×900 · 模型验证
 LICENSE                  # MIT
 SUBMIT.md                # 提交前还缺什么（推送、对话记录打包、检查、提交）
 ```
@@ -97,4 +113,4 @@ SUBMIT.md                # 提交前还缺什么（推送、对话记录打包�
 - 奖金：$1,325（10 个名次：第一名 $1,000，第 2–5 名各 $50，第 6–10 名各 $25），USDC / Solana 支付
 - 截止：2026-12-14 周一 18:00（北京时间，UTC 10:00）
 - 要求：Node.js 22.18+；榜单至少 100 行（本作品 200 行），每行有隐含价值与挖矿计划；
-  3 张截图（榜单、详情、筛选视图）；公开 GitHub 仓库 + 完整 commit sha + 对话记录包
+  4 张截图（总览、详情、筛选、模型验证）；公开 GitHub 仓库 + 完整 commit sha + 对话记录包

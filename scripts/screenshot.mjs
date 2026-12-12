@@ -120,25 +120,24 @@ radar.rows.forEach((r) => {
 const topCategory = Object.keys(catCount).sort((a, b) => catCount[b] - catCount[a])[0];
 
 const SHOTS = [
-  { file: '1-board-desktop.png', view: 'board', width: 1440, height: 900, label: '桌面端 · 榜单' },
+  { file: '1-board-desktop.png', hash: '#overview', width: 1440, height: 900, label: '桌面端 · 总览' },
   {
     file: '2-detail-tablet.png',
-    view: 'detail',
+    hash: `#detail/${topSlug}`,
     width: 1024,
     height: 900,
     label: `平板端 · 协议详情（${topName}）`,
-    scroll: '.detail',
   },
   {
     file: '3-filtered-mobile.png',
-    view: 'filtered',
+    hash: `#board?cat=${encodeURIComponent(topCategory)}&watch=1`,
     // 官方门槛：长边 ≤1440、短边 ≥800。390×844 的真手机尺寸短边不够会被判无效，
     // 故移动端筛选视图用 800×1400 竖屏截（2026-12-12 曾因 390×844 截图检查 0/1）。
     width: 800,
     height: 1400,
     label: `移动端 · 筛选视图（分类=${topCategory}）`,
-    scroll: '#viewBanner',
   },
+  { file: '4-validation-desktop.png', hash: '#validation', width: 1440, height: 900, label: '桌面端 · 模型验证' },
 ];
 
 // 3) 拉起 Chrome（无头 + CDP）
@@ -162,9 +161,7 @@ try {
   mkdirSync(join(ROOT, 'screenshots'), { recursive: true });
   const base = `file://${join(OUT, 'dashboard', 'index.html')}`;
   for (const s of SHOTS) {
-    let url = `${base}?view=${s.view}`;
-    if (s.view === 'detail') url += `&slug=${topSlug}`;
-    if (s.view === 'filtered') url += '&category=' + encodeURIComponent(topCategory);
+    const url = `${base}${s.hash}`;
     const out = join(ROOT, 'screenshots', s.file);
     console.log(`截图 ${s.label}：${url} -> ${s.file}`);
     await screenshot(CDP_PORT, url, out, s.width, s.height, s.scroll);
