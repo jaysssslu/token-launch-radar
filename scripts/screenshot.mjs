@@ -132,8 +132,10 @@ const SHOTS = [
   {
     file: '3-filtered-mobile.png',
     view: 'filtered',
-    width: 390,
-    height: 844,
+    // 官方门槛：长边 ≤1440、短边 ≥800。390×844 的真手机尺寸短边不够会被判无效，
+    // 故移动端筛选视图用 800×1400 竖屏截（2026-12-12 曾因 390×844 截图检查 0/1）。
+    width: 800,
+    height: 1400,
     label: `移动端 · 筛选视图（分类=${topCategory}）`,
     scroll: '#viewBanner',
   },

@@ -86,7 +86,7 @@ server.mjs               # 零依赖本地静态服务器（默认 8123 端口�
 screenshots/
   1-board-desktop.png    # 桌面端 1440×900 · 榜单
   2-detail-tablet.png    # 平板端 1024×900 · 协议详情
-  3-filtered-mobile.png  # 移动端 390×844 · 筛选视图
+  3-filtered-mobile.png  # 移动端 800×1400 · 筛选视图（官方门槛短边 ≥800）
 LICENSE                  # MIT
 SUBMIT.md                # 提交前还缺什么（推送、对话记录打包、检查、提交）
 ```
