@@ -137,7 +137,7 @@ const SHOTS = [
     height: 1400,
     label: `移动端 · 筛选视图（分类=${topCategory}）`,
   },
-  { file: '4-validation-desktop.png', hash: '#validation', width: 1440, height: 900, label: '桌面端 · 模型验证' },
+  { file: '4-board-desktop.png', hash: '#board', width: 1440, height: 900, label: '桌面端 · 主榜全览' },
 ];
 
 // 3) 拉起 Chrome（无头 + CDP）
